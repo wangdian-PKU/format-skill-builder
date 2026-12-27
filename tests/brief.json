@@ -1,0 +1,24 @@
+{
+  "name": "warehouse-shift-v1",
+  "scope": "仓储部交接简报 2026 版，仅用于用户指定的库区交接简报",
+  "page": {"width_cm": 21, "height_cm": 29.7, "top_cm": 2.4, "bottom_cm": 2.4, "left_cm": 2.6, "right_cm": 2.6},
+  "styles": {
+    "title": {"east_asia": "黑体", "latin": "Arial", "size_pt": 18, "align": "center", "color": "000000", "no_border": true, "after_pt": 18},
+    "heading1": {"east_asia": "黑体", "latin": "Arial", "size_pt": 14, "before_pt": 12, "after_pt": 6, "color": "000000", "keep_next": true},
+    "body": {"east_asia": "宋体", "latin": "Times New Roman", "size_pt": 12, "first_line_pt": 24, "line_pt": 22},
+    "table": {"east_asia": "宋体", "latin": "Times New Roman", "size_pt": 11, "line_pt": 18},
+    "footer": {"east_asia": "宋体", "latin": "Times New Roman", "size_pt": 10.5}
+  },
+  "page_numbers": "decimal",
+  "table_style": "three_line",
+  "basis": {
+    "page": ["明文", "仓储部交接规范 §1"],
+    "styles.title": ["明文", "仓储部交接规范 §2"],
+    "styles.heading1": ["明文", "仓储部交接规范 §2"],
+    "styles.body": ["明文", "仓储部交接规范 §2"],
+    "styles.table": ["明文", "仓储部交接规范 §3"],
+    "styles.footer": ["明文", "仓储部交接规范 §4"],
+    "page_numbers": ["明文", "仓储部交接规范 §4"],
+    "table_style": ["明文", "仓储部交接规范 §3"]
+  }
+}
