@@ -1,12 +1,26 @@
 # Format Skill Builder
 
-把一套文档规范做成可重复使用的排版技能。第一次提供指南、Word 模板或合格样稿，智能体提取规则、核对字体和素材，生成独立的技能包。下次只需指定这套技能和新稿件，就能按同一套规则制作可编辑的 Word 和 PDF 校样。
+![上班族正为排版发愁，机器人按样稿整理标题和表格，交出 Word 和 PDF。下次写新稿还能复用同一套规则。](docs/formatting-comic.png)
 
-[下载生成器 ZIP](https://github.com/wangdian-PKU/format-skill-builder/releases/latest/download/format-skill-builder.zip) · [查看发布记录](https://github.com/wangdian-PKU/format-skill-builder/releases) · [阅读排版规则](references/rules.md) · [查看验收记录](docs/acceptance.md)
+**给一份样稿或格式指南，让智能体把排版规则做成下次还能用的技能。** 换一份新稿，沿用这套技能就能统一标题、行距、页码和表格，生成可编辑的 Word 和供逐页检查的 PDF 校样。
+
+[下载当前源码](https://github.com/wangdian-PKU/format-skill-builder/archive/refs/heads/main.zip) · [下载已发布的精简包](https://github.com/wangdian-PKU/format-skill-builder/releases/latest/download/format-skill-builder.zip) · [阅读排版规则](references/rules.md) · [查看验收记录](docs/acceptance.md)
+
+## 适用场景
+
+当你经常为不同稿件重复调整同一套格式，或需要让多人交来的文档看起来一致时，可以把这套格式保存下来。
+
+| 你要做的事 | 第一次提供 | 以后可以复用的设置 |
+| --- | --- | --- |
+| 整理课题组的研究报告 | 写作指南和一份定稿 | 中西文字体、标题层级、行距、图表题注样式 |
+| 每周汇总部门简报 | 一份已通过审核的 Word 样稿 | 页面尺寸、段落间距、三线表、页码 |
+| 给多位同事统一项目验收材料 | 机构模板、填报要求和获准使用的标识 | 样式映射、页眉、必填栏目与附件检查清单 |
+
+只有样稿也可以开始。智能体会标明哪些做法来自样稿推断，遇到与明文规定冲突的地方会列出依据。扫描件、复杂目录和跨页图表仍需结合原稿逐页核对。
 
 ## 如何使用
 
-解压后，将整个 `format-skill-builder` 目录交给支持 `SKILL.md` 的智能体，或直接指定本仓库的 [SKILL.md](SKILL.md)。保留目录中的 `scripts` 和 `references`。下载包只含技能运行文件，示例和测试在源码仓库中。
+解压后，将包含 `SKILL.md`、`scripts` 和 `references` 的目录交给支持技能的智能体，或直接指定本仓库的 [SKILL.md](SKILL.md)。精简包只含运行文件。要使用本页的最新复核流程、示例和测试，请下载当前源码。
 
 **首次建立规范**时，可以同时交给智能体一份待排稿。
 
@@ -15,8 +29,6 @@
 **再次使用**时，只需提供生成的技能包和新稿。
 
 > 使用 warehouse-shift-v1 排版今晚的交接简报。遇到缺失的硬性条件，列出位置和解决办法。
-
-只有样稿也可以生成技能。智能体会区分明文规定、样例推断、用户偏好和默认值。若同一部位的有效规定仍有冲突，智能体会列出出处并集中确认。
 
 ## 技术架构
 
@@ -67,8 +79,8 @@ flowchart LR
 | 归纳与预检 | [规则说明](references/rules.md) · [rules.py](scripts/rules.py) | 智能体判断版本、适用范围和优先级。脚本检查字段、来源覆盖、字体、素材和 PDF 依赖。 |
 | 生成技能 | [build.py](scripts/build.py) | 将技能入口、规则、运行脚本和获准使用的素材写入新目录。 |
 | 导入与改排 | [intake.py](scripts/intake.py) · [layout.py](scripts/layout.py) | 导入可编辑内容，用 python-docx 和 Word 的 XML 属性设置页面、分节、样式、页码和三线表。保存后比较内容指纹。 |
-| 渲染与检查 | [render.py](scripts/render.py) · [proof.py](scripts/proof.py) | 调用本地排版软件导出 PDF，检查字形、字体嵌入、数字、疑似空白页和越界。 |
-| 分项交付 | [format_doc.py](scripts/format_doc.py) · [复核流程](references/workflow.md) | 汇总阻断原因和必查项。智能体提供逐页证据后，脚本复查规则与成稿指纹，再复制通过检查的文件。 |
+| 渲染与检查 | [render.py](scripts/render.py) · [proof.py](scripts/proof.py) | 导出 PDF，检查字形、字体嵌入、正文和表格中的数字顺序、疑似空白页和越界。动态域前后的普通文字仍参与检查。 |
+| 分项交付 | [format_doc.py](scripts/format_doc.py) · [复核流程](references/workflow.md) | 核对本次复核编号、必查项及文件指纹。只交付 Word 时，仍会核验逐页复核所依据的 PDF。 |
 
 **规则要对应文档部位。** 例如，模板可能在缩略词表前重启页码，指南却要求正文第一章从 1 开始。生成器先确定正文起点，不能把模板中的第四节直接套用到每份新稿。每条规则通过 `basis` 保留出处，便于核对或更新。
 
@@ -102,7 +114,7 @@ python -B -X utf8 tests/brief_source.py .runs/demo/input.docx
 python -B -X utf8 .runs/demo/warehouse-shift-v1/scripts/format_doc.py --source .runs/demo/input.docx --out .runs/demo/check
 ```
 
-每次重跑请换用新目录。生成的技能位于 `.runs/demo/warehouse-shift-v1/`。检查 `.runs/demo/check/report.json` 中的 `blocked` 和 `review`，按[复核流程](references/workflow.md)记录实际结果。只有 `delivery/` 中的文件通过了交付检查。
+每次重跑请换用新目录。生成的技能位于 `.runs/demo/warehouse-shift-v1/`。打开 `.runs/demo/check/report.json`，查看 `blocked` 和 `review`。把本次 `review_id` 复制到复核记录，按[复核流程](references/workflow.md)填写逐项证据。出现 `numbers` 时，请对照原稿核实数值与段落、表格行列的对应关系。只有 `delivery/` 中的文件通过了交付检查。
 
 运行测试还需 ReportLab。涉及本地对照材料或特定字体的测试在条件不满足时会跳过。
 

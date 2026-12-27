@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+from io import BytesIO
 from pathlib import PureWindowsPath
 
 from layout import validate_layout
@@ -51,26 +52,52 @@ def validate_spec(spec):
     if not isinstance(basis, dict) or not basis:
         raise ValueError("缺少规则出处 basis")
 
-    def paths(value, key):
-        if isinstance(value, dict):
-            for k, v in value.items():
-                yield from paths(v, f"{key}.{k}")
-        elif isinstance(value, list):
-            for i, v in enumerate(value):
-                yield from paths(v, f"{key}.{i}")
-        else:
-            yield key
+    # 样式名可以含句点，只有实际经过的 JSON 节点才是祖先。
+    def paths(value, ancestors):
+        if not isinstance(value, (dict, list)):
+            yield ancestors
+            return
+        items = value.items() if isinstance(value, dict) else enumerate(value)
+        for key, child in items:
+            yield from paths(child, [*ancestors, f"{ancestors[-1]}.{key}"])
 
-    leaves = {p for key in data for p in paths(spec[key], key)}
+    leaves = [path for key in sorted(data) for path in paths(spec[key], [key])]
+    nodes = {key for path in leaves for key in path}
     for key, item in basis.items():
-        if not any(p == key or p.startswith(key + ".") for p in leaves):
+        if key not in nodes:
             raise ValueError(f"出处未对应任何规则 {key}")
         if (not isinstance(item, list) or len(item) != 2 or item[0] not in ("明文", "样例", "偏好", "默认")
                 or not isinstance(item[1], str) or not item[1].strip()):
             raise ValueError(f"{key} 须标注来源类型和具体位置")
-    for p in sorted(leaves):
-        if not any(p == k or p.startswith(k + ".") for k in basis):
-            raise ValueError(f"缺少出处 {p}")
+    for path in leaves:
+        if basis.keys().isdisjoint(path):
+            raise ValueError(f"缺少出处 {path[-1]}")
+
+
+def read_asset(assets, name):
+    """缺项可留待补齐，已有素材须能安全打包。"""
+    if not assets:
+        return None
+    path = assets / name
+    if assets.is_symlink() or path.is_symlink() or path.resolve().parent != assets.resolve():
+        raise ValueError(f"素材 {name} 必须直接来自授权目录，不能使用符号链接")
+    if not path.is_file():
+        return None
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise ValueError(f"核验素材 {name} 需要 Pillow") from exc
+    try:
+        with Image.open(path, formats=["PNG", "JPEG"]) as image:
+            if image.width * image.height > 40_000_000 or getattr(image, "n_frames", 1) != 1:
+                raise ValueError(f"素材 {name} 须为不超过 4000 万像素的静态图片")
+            image.load()
+            image.info.clear()
+            data = BytesIO()
+            image.save(data, format="PNG" if path.suffix.lower() == ".png" else "JPEG")
+            return data.getvalue()
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError(f"素材 {name} 无法读取或保存，请检查 PNG/JPEG 文件") from exc
 
 
 def dependencies(spec, assets):
@@ -79,9 +106,11 @@ def dependencies(spec, assets):
     missing = missing_fonts(sorted(fonts)) if fonts else []
     issues = [f"缺必用字体 {f}。请通过授权渠道配置后重检，禁止用近似字体代替" for f in missing]
     for name in spec.get("assets", []):
-        if (not assets or not (assets / name).is_file() or assets.is_symlink()
-                or (assets / name).resolve().parent != assets.resolve()):
-            issues.append(f"缺必要素材 {name}。请取得获准复用的原图后重新打包")
+        try:
+            if read_asset(assets, name) is None:
+                issues.append(f"缺必要素材 {name}。请取得获准复用的原图后重新打包")
+        except ValueError as exc:
+            issues.append(str(exc))
     return issues
 
 

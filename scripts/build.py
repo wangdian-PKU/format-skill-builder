@@ -5,7 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from rules import preflight, read_json, validate_spec
+from rules import preflight, read_asset, read_json, validate_spec
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ("rules.py", "format_doc.py", "intake.py", "layout.py", "proof.py", "render.py")
@@ -13,6 +13,7 @@ RUNTIME = ("rules.py", "format_doc.py", "intake.py", "layout.py", "proof.py", "r
 
 def build(spec, output, assets=None):
     validate_spec(spec)
+    images = {name: read_asset(assets, name) for name in spec.get("assets", [])}
     pkg = output / spec["name"]
     pkg.mkdir(parents=True, exist_ok=False)
     for sub in ("scripts", "references"):
@@ -20,21 +21,11 @@ def build(spec, output, assets=None):
     for name in RUNTIME:
         shutil.copyfile(ROOT / "scripts" / name, pkg / "scripts" / name)
     shutil.copyfile(ROOT / "references/workflow.md", pkg / "references/workflow.md")
-    if assets and spec.get("assets"):
-        from PIL import Image
+    if assets and images:
         (pkg / "assets").mkdir()
-        for name in spec["assets"]:
-            path = assets / name
-            if not path.is_file():
-                continue
-            if path.resolve().parent != assets.resolve():
-                raise ValueError("素材必须来自授权目录")
-            with Image.open(path, formats=["PNG", "JPEG"]) as im:
-                if im.width * im.height > 40_000_000 or im.n_frames != 1:
-                    raise ValueError("请提供尺寸合理的静态图片")
-                im.load()
-                im.info.clear()
-                im.save(pkg / "assets" / name)
+        for name, data in images.items():
+            if data is not None:
+                (pkg / "assets" / name).write_bytes(data)
     (pkg / "references/rules.json").write_text(
         json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     desc = spec["scope"] + "。按该规范生成、改排或核验 Word 和 PDF 校样。只在明确指定或唯一匹配时使用。"

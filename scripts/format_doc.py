@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 from intake import content_signature, load_manuscript
 from layout import apply_layout, check_layout, iter_roles
@@ -31,7 +32,8 @@ def prepare(pkg, source, out):
     out.mkdir(parents=True, exist_ok=False)
     word = dependencies(spec, pkg / "assets")
     pdf = []
-    report = {"skill": spec["name"], "rules_sha256": digest(pkg / "references/rules.json"),
+    report = {"skill": spec["name"], "review_id": uuid4().hex,
+              "rules_sha256": digest(pkg / "references/rules.json"),
               "blocked": {"docx": word, "pdf": pdf}, "review": {}, "sha256": {}}
     docx_path, pdf_path = out / "result.docx", out / "result.pdf"
     if not word:
@@ -74,6 +76,8 @@ def prepare(pkg, source, out):
             checks["roles"] = "以下原稿样式未映射，需逐类核实或补充映射再排版：" + "、".join(unknown)
         if source.suffix.lower() == ".pdf":
             checks["rebuild"] = "按原 PDF 每页核对重建结果，尤其是数字、符号和阅读顺序"
+        if report.get("proof", {}).get("review"):
+            checks["numbers"] = report["proof"]["review"]
         for name in spec.get("assets", []):
             checks["asset." + name] = "核对素材授权、使用位置及尺寸"
         for i, text in enumerate(spec.get("word_checks", [])):
@@ -96,23 +100,33 @@ def release(pkg, out, review):
     report = read_json(out / "report.json")
     if not isinstance(review, dict) or any(not isinstance(v, str) or not v.strip() for v in review.values()):
         raise ValueError("复核记录应为已通过的检查编号与具体证据")
+    if not report.get("review_id") or review.get("review_id") != report["review_id"]:
+        raise ValueError("复核记录缺少本次检查的 review_id 或编号不符，请按本次报告重新复核")
     if digest(pkg / "references/rules.json") != report["rules_sha256"]:
         raise ValueError("排版规则已变化，请重新排版")
     missing = dependencies(specification(pkg), pkg / "assets")
     if missing:
         raise ValueError("；".join(missing))
-    delivery = out / "delivery"
-    files = []
-    for ext in ("docx", "pdf"):
+
+    def reviewed(ext):
         required = report["review"].get(ext)
-        if report["blocked"][ext] or not required or not required.keys() <= review.keys():
-            break
+        return not report["blocked"][ext] and required and required.keys() <= review.keys()
+
+    def verified_file(ext):
         path = out / ("result." + ext)
-        if path.is_symlink() or digest(path) != report["sha256"][ext]:
-            raise ValueError(f"{ext} 文件已变动，须重新检查")
-        files.append(path)
-    if not files:
+        if path.is_symlink() or not path.is_file() or digest(path) != report["sha256"].get(ext):
+            raise ValueError(f"{ext} 文件已变动或缺失，须重新检查")
+        return path
+
+    if not reviewed("docx"):
         raise ValueError("存在未解决的硬性条件或复核项，详见 report.json")
+    files = [verified_file("docx")]
+    # Word 的逐页复核也依赖校样，即使 PDF 专项尚未通过。
+    if "visual" in report["review"]["docx"]:
+        pdf = verified_file("pdf")
+        if reviewed("pdf"):
+            files.append(pdf)
+    delivery = out / "delivery"
     delivery.mkdir(exist_ok=False)
     for path in files:
         shutil.copyfile(path, delivery / path.name)

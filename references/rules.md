@@ -43,5 +43,6 @@ PDF 用 pages 的物理页码与印刷页双定位。DOCX 的 sections 记录各
 - name 为最多 64 字符的小写英文、数字和单连字符。scope 写清机构、文类、版本和触发边界，不含个人信息。basis 覆盖每个规则，键为点分路径，数组从 0 起。父级可覆盖同一出处的全部子项，细项可另标来源。标记从“明文、样例、偏好、默认”四种中选择。来源写最小可复核定位，必要时加文件摘要和裁定理由，不复制大段原文或私人路径。
 - page 可设 width_cm、height_cm、top_cm、bottom_cm、left_cm、right_cm、header_cm、footer_cm。header_text 可设固定页眉，page_numbers 可设居中页码 decimal、upperRoman、lowerRoman。sections 数组按现有节从 1 起，示例 `[{"index":2,"page_numbers":"upperRoman","start":1},{"index":3,"page_numbers":"decimal","start":1}]`。仅在节结构稳定时使用。未给 start 保留原值，续编时核对不存在旧的重启参数。
 - styles 角色可用 title、heading1 至 heading9、body、table、caption、header、footer。属性有 east_asia、latin、size_pt、bold、color（六位 RGB）、no_border（true 去装饰边框）、align（left、right、center、justify）、before_pt、after_pt、first_line_pt（负数为悬挂）、keep_next，以及互斥的 line_pt 和 line_multiple。style_map 用原稿段落样式名或 ID 映射到角色。table_style 仅支持 three_line。未指定属性保留原稿。
-- assets 是必需静态图片的文件名数组。仅 PNG 或 JPEG，名称由文字、数字、短横线或下划线组成。单列获准打包的图片，先检查图像可见内容。不把授权信息、字体文件和原始文档放入包。
+- style_map 中的样式名按完整名称匹配。若有 `Quote` 和 `Quote.Price` 两个样式，`style_map.Quote` 的出处只适用于前者。可以分别标注出处，也可在两者依据相同时统一标注 `style_map`。
+- assets 是必需静态图片的文件名数组。仅 PNG 或 JPEG，单张不超过 4000 万像素，名称由文字、数字、短横线或下划线组成。将授权图片直接放在素材目录中，避免符号链接。先检查图像可见内容。缺少图片时可先保存规则，已有图片损坏或含多帧时需先更换再打包。不把授权信息、字体文件和原始文档放入包。
 - word_checks 与 pdf_checks 为智能体须逐条执行并验证的要求数组。复杂分节、表格列宽、校徽位置、特殊附件、编号联动等未由脚本直接执行的规则必须保留在这里，写明应该怎样制作和检验。不得漏掉难执行的规定。仅当硬要求明确满足才记录证据。

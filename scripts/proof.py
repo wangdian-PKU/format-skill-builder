@@ -8,6 +8,8 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
+from docx.oxml.ns import qn
+
 from layout import iter_roles
 
 
@@ -87,21 +89,92 @@ def _compact(text):
     return ''.join(unicodedata.normalize('NFKC', text).split())
 
 
-def _numbers(text):
-    return re.findall(r'[+−-]?[0-9]+(?:[.,][0-9]+)*', unicodedata.normalize('NFKC', text))
+_NUMBER = re.compile(r'[+−-]?[0-9]+(?:[.,][0-9]+)*')
 
 
-def _check_text(doc, spec, rendered, glyphs, actual_numbers):
+def _static_parts(paragraph, depth):
+    """A complex field can span runs or paragraphs. Never concatenate numbers across a field."""
+    p = paragraph._p
+    if not depth and not p.xpath('.//w:fldChar | .//w:fldSimple'):
+        return [paragraph.text], 0
+    parts = [[]]
+    for node in p.xpath('./w:r/* | ./w:hyperlink/w:r/* | ./w:fldSimple | ./w:hyperlink/w:fldSimple'):
+        if node.tag == qn('w:fldChar'):
+            kind = node.get(qn('w:fldCharType'))
+            if kind == 'begin':
+                depth += 1
+            elif kind == 'end' and depth:
+                depth -= 1
+                if not depth:
+                    parts.append([])
+        elif not depth:
+            if node.tag == qn('w:fldSimple'):
+                parts.append([])
+            elif node.tag == qn('w:t'):
+                parts[-1].append(node.text or '')
+            elif node.tag in (qn('w:tab'), qn('w:br'), qn('w:cr')):
+                parts[-1].append(' ')
+    return [''.join(part) for part in parts], depth
+
+
+def _check_order(blocks, extracted):
+    # Keep number boundaries after removing layout whitespace, e.g. cells "1 23" vs "12 3".
+    def marked(text):
+        return _compact(_NUMBER.sub(lambda m: '\0' + m[0] + '\0', text))
+
+    def labels(text):
+        return _compact(_NUMBER.sub('\0', text))
+
+    stream = marked(extracted)
+    cursor = 0
+    for index, part in blocks:
+        fragment = marked(part)
+        offset = stream.find(fragment, cursor)
+        if offset < 0:
+            source = ' '.join(text for _, text in blocks)
+            # Consume matches in order while tolerating extra numbers such as page folios.
+            actual = iter(_NUMBER.findall(extracted))
+            if any(n not in actual for n in _NUMBER.findall(source)) and labels(source) in labels(extracted):
+                return [f'第 {index} 段附近的数字与正文或表格位置不符，请核对数值顺序。'], None
+            return [], f'从第 {index} 段起无法按顺序对应校样，请逐段核对正文、表格单元格和数字。'
+        cursor = offset + len(fragment)
+    return [], None
+
+
+def _check_text(doc, spec, rendered, glyphs, extracted):
     errors = []
     expected = Counter()
     numbers = Counter()
+    beside_field = Counter()
+    blocks = []
+    depths = Counter()
+    last_row = None
     for index, (paragraph, role) in enumerate(iter_roles(doc, spec), 1):
-        text = _compact(paragraph.text)
-        if not text or paragraph._p.xpath('.//w:instrText|.//w:fldSimple'):
+        root = paragraph._p.getroottree().getroot()
+        parts, depths[root] = _static_parts(paragraph, depths[root])
+        row = next(paragraph._p.iterancestors(qn('w:tr')), None) if len(parts) == 1 else None
+        parts = [unicodedata.normalize('NFKC', part) for part in parts]
+        for i, part in enumerate(parts):
+            for match in _NUMBER.finditer(part):
+                numbers[match[0]] += 1
+                if ((i and match.start() == 0) or
+                        (match.end() == len(part) and (i + 1 < len(parts) or depths[root]))):
+                    beside_field[match[0]] += 1
+        parts = [part for part in parts if part.strip()]
+        if not parts:
+            last_row = None
             continue
+        if role not in ('header', 'footer'):
+            if row is not None and row is last_row:
+                first, cells = blocks[-1]
+                blocks[-1] = first, cells + ' ' + parts[0]
+            else:
+                blocks.extend((index, part) for part in parts)
+            last_row = row
+        raw = ' '.join(parts)
+        text = _compact(raw)
         style = spec.get('styles', {}).get(role, {})
         expected.update(text)
-        numbers.update(_numbers(paragraph.text))
         mismatches = set()
         for char in text:
             if not char.isalnum():
@@ -117,9 +190,17 @@ def _check_text(doc, spec, rendered, glyphs, actual_numbers):
     missing = expected - Counter(rendered)
     if missing:
         errors.append(f'校样文本缺少 {missing.total()} 个字符，请逐页比对原稿。')
-    if numbers - actual_numbers:
+    absent = numbers - Counter(_NUMBER.findall(extracted))
+    # A SEQ field can turn a static prefix "2026" into the single PDF token "2026001".
+    if absent and (not absent <= beside_field or any(n not in extracted for n in absent)):
         errors.append('校样数字与原稿不符，请核对数值、正负号和小数点。')
-    return errors
+    if errors:
+        return errors, None
+    if any(depths.values()):
+        return [], '文稿含未闭合的域，请核对域范围及后续正文、页眉和页脚。'
+    if absent:
+        return [], '数字可能与相邻的域结果连写，请逐项核对域前后的数值。'
+    return _check_order(blocks, extracted)
 
 
 def audit_pdf(pdf: Path, doc, spec: dict) -> tuple[list[str], dict]:
@@ -129,7 +210,7 @@ def audit_pdf(pdf: Path, doc, spec: dict) -> tuple[list[str], dict]:
         return ['缺少 pdfplumber，无法核实校样内容和字体。'], {'word_issues': []}
     errors, pdf_only, text = [], [], []
     fonts, unembedded = set(), set()
-    glyphs, numbers = Counter(), Counter()
+    glyphs, lines = Counter(), []
     with pdfplumber.open(pdf) as proof:
         count = len(proof.pages)
         if not count:
@@ -147,7 +228,7 @@ def audit_pdf(pdf: Path, doc, spec: dict) -> tuple[list[str], dict]:
             if re.search(r'[\x00\ufffd]|\(cid:\d+\)', content):
                 errors.append(label + '存在缺字或无法解码的字形。')
             text.append(content)
-            numbers.update(_numbers(page.extract_text()))
+            lines.append(page.extract_text())
             used = {c['fontname'] for c in chars}
             fonts.update(used)
             absent = used - set(_embedded(page.page_obj.resources, set()))
@@ -157,7 +238,11 @@ def audit_pdf(pdf: Path, doc, spec: dict) -> tuple[list[str], dict]:
             for char in chars:
                 glyphs.update((_family(char['fontname']), ch) for ch in _compact(char['text']))
             page.close()
+    evidence = {'pages': count, 'fonts': sorted(fonts),
+                'unembedded_fonts': sorted(unembedded), 'word_issues': errors}
     if count:
-        errors.extend(_check_text(doc, spec, ''.join(text), glyphs, numbers))
-    return errors + pdf_only, {'pages': count, 'fonts': sorted(fonts),
-                               'unembedded_fonts': sorted(unembedded), 'word_issues': errors}
+        issues, review = _check_text(doc, spec, ''.join(text), glyphs, unicodedata.normalize('NFKC', '\n'.join(lines)))
+        errors.extend(issues)
+        if review:
+            evidence['review'] = review
+    return errors + pdf_only, evidence
