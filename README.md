@@ -6,6 +6,16 @@
 
 [下载当前源码](https://github.com/wangdian-PKU/format-skill-builder/archive/refs/heads/main.zip) · [下载已发布的精简包](https://github.com/wangdian-PKU/format-skill-builder/releases/latest/download/format-skill-builder.zip) · [阅读排版规则](references/rules.md) · [查看验收记录](docs/acceptance.md)
 
+## 硕士论文排版演示
+
+导师补了一节，论文要从头排吗？这段 60 秒的视频用一篇模拟硕士论文对照排版前后的目录、页码和三线表，再演示如何把同一套规则用到修订稿上。
+
+[<img src="docs/campus-demo.webp" alt="点击下载《论文排版，终于有救了！》校园篇演示视频" width="560">][campus-demo]
+
+**[下载校园篇演示视频（MP4 · 1080p · 48.5 MB）][campus-demo]**
+
+[campus-demo]: https://github.com/wangdian-PKU/format-skill-builder/releases/download/v0.1.0/format-skill-builder-campus.mp4
+
 ## 适用场景
 
 从论文送审、基金申报到多人合编投标文件，都可以先用指南或合格样稿建立一套排版规则。换稿、返修或汇总章节时，直接复用同一套规则。
