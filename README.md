@@ -10,11 +10,7 @@
 
 导师补了一节，论文要从头排吗？这段 60 秒的视频用一篇模拟硕士论文对照排版前后的目录、页码和三线表，再演示如何把同一套规则用到修订稿上。
 
-[<img src="docs/campus-demo.webp" alt="点击下载《论文排版，终于有救了！》校园篇演示视频" width="560">][campus-demo]
-
-**[下载校园篇演示视频（MP4 · 1080p · 48.5 MB）][campus-demo]**
-
-[campus-demo]: https://github.com/wangdian-PKU/format-skill-builder/releases/download/v0.1.0/format-skill-builder-campus.mp4
+https://github.com/user-attachments/assets/e5b4fafb-675e-4098-b00f-67518ea7e655
 
 ## 适用场景
 
