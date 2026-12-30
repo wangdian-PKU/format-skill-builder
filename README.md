@@ -6,9 +6,9 @@
 
 [下载当前源码](https://github.com/wangdian-PKU/format-skill-builder/archive/refs/heads/main.zip) · [下载已发布的精简包](https://github.com/wangdian-PKU/format-skill-builder/releases/latest/download/format-skill-builder.zip) · [阅读排版规则](references/rules.md) · [查看验收记录](docs/acceptance.md)
 
-## 硕士论文排版演示
+## 论文排版演示
 
-导师补了一节，论文要从头排吗？这段 60 秒的视频用一篇模拟硕士论文对照排版前后的目录、页码和三线表，再演示如何把同一套规则用到修订稿上。
+导师补了一节，论文要从头排吗？这段 60 秒的视频用一篇模拟硕博论文对照排版前后的目录、页码和三线表，再演示如何把同一套规则用到修订稿上。
 
 https://github.com/user-attachments/assets/e5b4fafb-675e-4098-b00f-67518ea7e655
 
@@ -141,3 +141,10 @@ python -B -X utf8 -m unittest discover -s tests -v
 - 源文件和旧版本保留在原处。提取结果可能含原文，请留在受控工作区。分享技能包前检查规则、出处和授权素材，避免带入私人信息。
 
 [术语表](GLOSSARY.md) · [独立技能包的设计取舍](docs/adr/0001-portable-skills.md) · [分项验收的设计取舍](docs/adr/0002-separate-deliveries.md)
+
+
+## 贡献
+
+Designed by wangdian (https://github.com/wangdian-PKU)
+
+Supervised by guan guiwen (https://github.com/guanguiwensy)
